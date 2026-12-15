@@ -1,0 +1,23 @@
+{
+  "schema_version": "1.0.0",
+  "description": "Synthetic Mode C targeted edit operations demonstrating in-place text, table, and speaker-notes updates.",
+  "operations": [
+    {
+      "action": "update_title",
+      "slide_number": 2,
+      "new_title": "Passive Cooling Limits Continuous Field Spectroscopy"
+    },
+    {
+      "action": "update_table_cell",
+      "slide_number": 3,
+      "row": 3,
+      "col": 1,
+      "new_text": "62.8*"
+    },
+    {
+      "action": "update_notes",
+      "slide_number": 4,
+      "new_notes": "[Transition] Closing summary of contributions and explicit hardware boundaries.\n[Oral Emphasis] Stress that multi-day outdoor deployment is planned next.\n[Q&A Evidence] Section 4 of sample_paper.md; asterisk denotes thermal chamber setpoint."
+    }
+  ]
+}

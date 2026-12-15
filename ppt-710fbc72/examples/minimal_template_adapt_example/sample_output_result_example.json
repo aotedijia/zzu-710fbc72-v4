@@ -1,0 +1,71 @@
+{
+  "_example_notice": "ILLUSTRATIVE SYNTHETIC EXAMPLE OUTPUT — NOT A FORMAL BENCHMARK RESULT. Generated schema reference for sample_paper.md + sample_deck_spec.json.",
+  "schema_version": "1.1.0",
+  "case_id": "SYNTHETIC_DEMO_TEMPLATE_ADAPT",
+  "status": "completed",
+  "generated_at_utc": "2026-01-01T00:00:00+00:00",
+  "summary": "[Synthetic Example] Adapted 4-slide synthetic deck onto 16:9 institutional template with 100% Slide Master/theme inheritance and 14-point audit PASS.",
+  "editable_source": [
+    {
+      "path": "/app/output/adapted_deck.pptx",
+      "exists": true,
+      "bytes": 42810,
+      "sha256": "<computed_at_runtime_sha256>"
+    }
+  ],
+  "exports": [
+    {
+      "path": "/app/output/adapted_deck.pdf",
+      "exists": true,
+      "bytes": 118420,
+      "sha256": "<computed_at_runtime_sha256>"
+    }
+  ],
+  "slide_evidence_map": "/app/output/slide_evidence_map.json",
+  "sources": [
+    {
+      "id": "S1",
+      "file": "sample_paper.md",
+      "notes": "Synthetic demonstration manuscript"
+    }
+  ],
+  "provenance_and_changes": {
+    "evidence_map_path": "/app/output/slide_evidence_map.json",
+    "mapped_slide_count": 4,
+    "migration_report_path": "/app/output/migration_deviation_report.json",
+    "migration_summary": {
+      "slides_total": 4,
+      "aspect_ratio_change": [[10.0, 7.5], [13.333, 7.5]],
+      "aspect_ratio_changed": true,
+      "images_preserved_total": 1,
+      "tables_preserved_total": 1,
+      "notes_preserved_total": 4,
+      "resolved_font": "Arial"
+    },
+    "change_log_path": null,
+    "change_log_summary": null
+  },
+  "audit_summary": {
+    "audit_path": "/app/output/pptx_audit.json",
+    "overall_status": "PASS",
+    "checks": {
+      "pptx_valid_openable": "PASS",
+      "slide_count_compliance": "PASS",
+      "editable_text_present": "PASS",
+      "speaker_notes_quality": "PASS",
+      "font_size_legibility": "PASS",
+      "shape_bounds_overflow": "PASS",
+      "shape_overlap_check": "PASS",
+      "image_aspect_ratio_check": "PASS",
+      "template_master_inheritance": "PASS",
+      "batch_consistency_check": "PASS",
+      "wcag_color_contrast": "PASS",
+      "evidence_map_coverage": "PASS",
+      "pdf_export_sanity": "PASS",
+      "png_visual_sanity": "PASS"
+    }
+  },
+  "uncertainties": [
+    "All values in this file are synthetic illustrative examples demonstrating the output contract schema."
+  ]
+}

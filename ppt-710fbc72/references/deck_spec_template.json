@@ -1,0 +1,34 @@
+{
+  "schema_version": "1.0.0",
+  "case_id": "<COPY_EXACT_CASE_ID_FROM_CASE_JSON>",
+  "deck_title": "<Exact Paper or Talk Title>",
+  "subtitle": "<Authors | Venue/Institution>",
+  "audience": "<Target audience from case.json>",
+  "duration_minutes": 10,
+  "target_slide_count": 10,
+  "template_pptx": "/input/<target_template.pptx>",
+  "sources": [
+    {"id": "S1", "file": "/input/<source_paper_or_deck>", "notes": "Primary source material"}
+  ],
+  "slides": [
+    {
+      "slide_number": 1,
+      "section": "title",
+      "layout_type": "title",
+      "layout_index": 0,
+      "title": "<Deck Title>",
+      "subtitle": "<Authors & Affiliation>",
+      "claim": "<One-sentence headline contribution>",
+      "bullets": [],
+      "speaker_notes": {
+        "transition": "<Opening framing>",
+        "emphasis": "<Key takeaway to emphasize>",
+        "qa_backup": "<Source metadata>"
+      },
+      "source_refs": [
+        {"file": "<src>", "page": 1, "section": "Title", "figure_or_table": "", "evidence_type": "metadata", "quote": "<quote>"}
+      ]
+    }
+  ],
+  "uncertainties": []
+}

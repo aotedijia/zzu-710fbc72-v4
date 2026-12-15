@@ -1,0 +1,56 @@
+{
+  "schema_version": "1.0.0",
+  "typography_ladder": {
+    "widescreen_16x9": {
+      "slide_width_in": 13.333,
+      "slide_height_in": 7.5,
+      "title_pt": [20.0, 26.0],
+      "claim_pt": [13.0, 15.0],
+      "body_pt": [13.5, 17.0],
+      "table_pt": [11.0, 13.0],
+      "caption_pt": [10.0, 11.5],
+      "citation_pt": [9.5, 10.5]
+    },
+    "standard_4x3": {
+      "slide_width_in": 10.0,
+      "slide_height_in": 7.5,
+      "title_pt": [18.0, 23.0],
+      "claim_pt": [12.0, 14.0],
+      "body_pt": [13.0, 15.5],
+      "table_pt": [10.5, 12.0],
+      "caption_pt": [9.5, 11.0],
+      "citation_pt": [9.5, 10.0]
+    }
+  },
+  "font_pairing": {
+    "default_latin": ["Arial", "Helvetica", "Liberation Sans", "Calibri", "Carlito", "DejaVu Sans"],
+    "default_cjk": ["Noto Sans CJK SC", "Noto Sans SC", "WenQuanYi Micro Hei", "Microsoft YaHei", "SimHei"]
+  },
+  "contrast_rules": {
+    "min_body_wcag": 4.5,
+    "min_large_text_wcag": 3.0,
+    "max_image_distortion_ratio": 0.08
+  },
+  "batch_consistency": {
+    "max_title_top_variance_in": 0.35,
+    "max_unique_body_fonts": 2,
+    "require_all_slides_on_target_master": true
+  },
+  "density_limits": {
+    "max_bullets_per_slide": 5,
+    "max_words_per_bullet": 22,
+    "max_title_chars": 78,
+    "max_notes_slide_jaccard": 0.62
+  },
+  "fallback_theme": {
+    "primary": "#1E3A8A",
+    "accent": "#0072B2",
+    "highlight": "#D55E00",
+    "positive": "#009E73",
+    "text_dark": "#0F172A",
+    "text_muted": "#475569",
+    "surface_light": "#F8FAFC",
+    "border": "#CBD5E1",
+    "white": "#FFFFFF"
+  }
+}

@@ -1,0 +1,128 @@
+{
+  "schema_version": "1.1.0",
+  "case_id": "SYNTHETIC_DEMO_TEMPLATE_ADAPT",
+  "deck_title": "Adaptive Thermal-Aware Scheduling for Edge Spectroscopy Nodes",
+  "audience": "Conference technical session (10 min)",
+  "duration_minutes": 10,
+  "sources": [
+    {
+      "id": "S1",
+      "file": "sample_paper.md",
+      "notes": "Synthetic demonstration manuscript"
+    }
+  ],
+  "slides": [
+    {
+      "section": "title",
+      "layout_type": "title",
+      "title": "Adaptive Thermal-Aware Scheduling for Edge Spectroscopy",
+      "subtitle": "Synthetic Demo Presentation | Institutional Template Adaptation",
+      "claim": "11.4 C lower peak junction temperature at 98.6% acquisition throughput",
+      "speaker_notes": {
+        "transition": "Welcome everyone; today I will summarize our thermal-aware scheduling controller for portable spectroscopy.",
+        "emphasis": "Highlight the central trade-off between passive cooling limits and spectral SNR.",
+        "qa_backup": "All figures in this demo deck originate from synthetic benchmark file sample_paper.md."
+      },
+      "source_refs": [
+        {
+          "file": "sample_paper.md",
+          "section": "Abstract",
+          "evidence_type": "synthetic_demo"
+        }
+      ]
+    },
+    {
+      "section": "motivation",
+      "layout_type": "two_column",
+      "title": "Passive Cooling Constraints Limit Continuous Field Acquisition",
+      "claim": "Fixed-duty throttling prevents overheating but sacrifices transient spectral SNR",
+      "left_title": "Field Bottlenecks",
+      "left_bullets": [
+        "Compact Raman enclosures lack active cooling fans",
+        "Continuous capture drives junction temperatures above 70 C",
+        "Thermal drift shifts baseline calibration during long runs"
+      ],
+      "right_title": "ATAS Design Goals",
+      "right_bullets": [
+        "Predict junction rise ahead of thermal cutoff",
+        "Adapt integration windows to transient spectral events",
+        "Preserve native institutional layout clarity"
+      ],
+      "speaker_notes": {
+        "transition": "First, why do fixed duty cycles fail in portable field spectrometers?",
+        "emphasis": "Contrast passive thermal inertia on the left against our predictive control targets on the right.",
+        "qa_backup": "Thermal drift threshold (~62 C) is documented in Section 2 of sample_paper.md."
+      },
+      "source_refs": [
+        {
+          "file": "sample_paper.md",
+          "section": "1. Motivation & Problem Statement",
+          "evidence_type": "synthetic_demo"
+        }
+      ]
+    },
+    {
+      "section": "results",
+      "layout_type": "table_slide",
+      "title": "ATAS Outperforms Fixed-Duty and Reactive Policies",
+      "claim": "Peak temperature drops by 11.4 C while lifting mean SNR by +5.3 dB",
+      "table": {
+        "headers": ["Policy", "Peak Temp (C)", "Throughput (%)", "Mean SNR (dB)"],
+        "rows": [
+          ["Fixed-Duty Baseline", "74.2", "84.1", "26.4"],
+          ["Reactive Cutoff", "66.8", "91.2", "28.9"],
+          ["ATAS (Ours)", "62.8", "98.6", "31.7"]
+        ],
+        "highlight_row": 2
+      },
+      "bullets": [
+        "Evaluated across 4 synthetic workload profiles (n = 30 runs each)",
+        "Native editable PPTX table inherits target template accent colors"
+      ],
+      "speaker_notes": {
+        "transition": "Turning to quantitative results across our four synthetic benchmark profiles.",
+        "emphasis": "Direct attention to the highlighted bottom row showing simultaneous thermal and SNR gains.",
+        "qa_backup": "Source table: Table 1 in sample_paper.md; all values are synthetic."
+      },
+      "source_refs": [
+        {
+          "file": "sample_paper.md",
+          "section": "3. Experimental Results",
+          "figure_or_table": "Table 1",
+          "evidence_type": "synthetic_demo"
+        }
+      ]
+    },
+    {
+      "section": "limitations",
+      "layout_type": "summary_limitations",
+      "title": "Key Takeaways and Current Validation Boundaries",
+      "claim": "Chamber emulation validates control logic; outdoor multi-day trials remain future work",
+      "left_title": "Key Contributions",
+      "left_bullets": [
+        "2-state RC observer runs with negligible MCU overhead",
+        "Maintains 98.6% throughput under a 62 C thermal envelope"
+      ],
+      "right_title": "Limitations & Next Steps",
+      "right_bullets": [
+        "Results rely on synthetic thermal-chamber emulation",
+        "Linear battery-aging model requires multi-day outdoor validation"
+      ],
+      "speaker_notes": {
+        "transition": "To close, let us separate validated gains from remaining hardware boundaries.",
+        "emphasis": "Explicitly state that outdoor multi-day deployment is not yet completed.",
+        "qa_backup": "See Section 4 of sample_paper.md for full scope disclosure."
+      },
+      "source_refs": [
+        {
+          "file": "sample_paper.md",
+          "section": "4. Limitations & Scope",
+          "evidence_type": "synthetic_demo"
+        }
+      ]
+    }
+  ],
+  "uncertainties": [
+    "All numbers in this example deck are synthetic placeholders for schema demonstration."
+  ]
+}

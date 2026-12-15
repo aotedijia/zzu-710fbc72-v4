@@ -1,0 +1,47 @@
+{
+  "_example_notice": "ILLUSTRATIVE SYNTHETIC EXAMPLE OUTPUT — NOT A FORMAL BENCHMARK RESULT. Demonstrates per-slide deviation logging emitted by migrate_deck_to_template.py.",
+  "schema_version": "1.0.0",
+  "source_pptx": "legacy_4x3_deck.pptx",
+  "target_template_pptx": "institutional_16x9_template.pptx",
+  "output_pptx": "adapted_deck.pptx",
+  "source_size_in": [10.0, 7.5],
+  "target_size_in": [13.333, 7.5],
+  "aspect_ratio_changed": true,
+  "inherited_theme_colors": {
+    "dk1": "#000000",
+    "lt1": "#FFFFFF",
+    "dk2": "#1B4332",
+    "accent1": "#2D6A4F",
+    "accent2": "#D4A373"
+  },
+  "resolved_font": "Arial",
+  "font_substitution_note": null,
+  "slides_total": 4,
+  "images_preserved_total": 1,
+  "tables_preserved_total": 1,
+  "notes_preserved_total": 4,
+  "slides": [
+    {
+      "slide_number": 1,
+      "source_layout": "Title Slide",
+      "target_layout_used": "Title Slide",
+      "placeholders_reused": [0, 1],
+      "bullets_migrated": 0,
+      "images_preserved": 0,
+      "tables_preserved": 0,
+      "notes_preserved": true,
+      "deviations": ["Canvas aspect reflowed (10.0x7.5 in -> 13.333x7.5 in)"]
+    },
+    {
+      "slide_number": 2,
+      "source_layout": "Title and Content",
+      "target_layout_used": "Title and Content",
+      "placeholders_reused": [0, 1],
+      "bullets_migrated": 3,
+      "images_preserved": 0,
+      "tables_preserved": 0,
+      "notes_preserved": true,
+      "deviations": ["Canvas aspect reflowed (10.0x7.5 in -> 13.333x7.5 in)"]
+    }
+  ]
+}
