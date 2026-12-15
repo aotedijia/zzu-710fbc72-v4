@@ -17,19 +17,11 @@ import shutil
 import subprocess
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from typing import Any, Dict, Iterator, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 
 EMU_PER_INCH = 914400.0
 DRAWING_NS = {"a": "http://schemas.openxmlformats.org/drawingml/2006/main"}
-
-
-def iter_all_shapes(shapes: Any) -> Iterator[Any]:
-    """Yield every shape recursively, including children inside GroupShape containers."""
-    for sh in shapes:
-        yield sh
-        if getattr(sh, "shape_type", None) == 6 and hasattr(sh, "shapes"):
-            yield from iter_all_shapes(sh.shapes)
 
 
 def tokenize(text: str) -> Set[str]:
@@ -107,16 +99,13 @@ def convert_pptx_to_pdf(pptx_path: Path, out_pdf: Path) -> Dict[str, Any]:
     if not soffice:
         return {"ok": False, "skipped": True, "reason": "LibreOffice (soffice/libreoffice) not found in PATH."}
     out_pdf.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        proc = subprocess.run(
-            [soffice, "--headless", "--convert-to", "pdf", "--outdir", str(out_pdf.parent), str(pptx_path)],
-            capture_output=True,
-            text=True,
-            timeout=120,
-            check=False,
-        )
-    except subprocess.TimeoutExpired:
-        return {"ok": False, "backend": soffice, "error": "LibreOffice PDF conversion timed out after 120s."}
+    proc = subprocess.run(
+        [soffice, "--headless", "--convert-to", "pdf", "--outdir", str(out_pdf.parent), str(pptx_path)],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
     generated = out_pdf.parent / f"{pptx_path.stem}.pdf"
     if proc.returncode == 0 and generated.exists() and generated.stat().st_size > 200:
         if generated.resolve() != out_pdf.resolve():
@@ -147,13 +136,10 @@ def render_pdf_to_pngs(pdf_path: Path, png_dir: Path, dpi: int = 150) -> Dict[st
         pdftoppm = shutil.which("pdftoppm")
         if pdftoppm:
             pref = png_dir / "slide"
-            try:
-                proc = subprocess.run([pdftoppm, "-png", "-r", str(dpi), str(pdf_path), str(pref)], capture_output=True, text=True, timeout=90, check=False)
-                if proc.returncode == 0:
-                    paths = [str(p) for p in sorted(png_dir.glob("slide*.png"))]
-                    return {"ok": True, "backend": "pdftoppm", "dpi": dpi, "pngs": paths}
-            except subprocess.TimeoutExpired:
-                return {"ok": False, "error": "pdftoppm timed out after 90s."}
+            proc = subprocess.run([pdftoppm, "-png", "-r", str(dpi), str(pdf_path), str(pref)], capture_output=True, text=True, check=False)
+            if proc.returncode == 0:
+                paths = [str(p) for p in sorted(png_dir.glob("slide*.png"))]
+                return {"ok": True, "backend": "pdftoppm", "dpi": dpi, "pngs": paths}
         return {"ok": False, "error": str(exc)}
 
 
@@ -256,6 +242,7 @@ def audit_pptx_structure(
     duplicate_notes_slides = []
     tiny_fonts = []
     out_of_bounds = []
+    collapsed_shapes = []
     overlaps = []
     distorted_images = []
     contrast_warnings = []
@@ -268,8 +255,8 @@ def audit_pptx_structure(
         slide_texts: List[str] = []
         content_boxes: List[Tuple[str, float, float, float, float]] = []
 
-        # Track content-slide title top_in for batch visual consistency (exclude title & section-divider slides)
-        if si > 1 and "section" not in (slide.slide_layout.name or "").lower():
+        # Track content-slide title top_in for batch visual consistency
+        if si > 1:
             if slide.shapes.title is not None and slide.shapes.title.text.strip():
                 content_title_tops.append(round(float(slide.shapes.title.top) / EMU_PER_INCH, 3))
             else:
@@ -281,44 +268,26 @@ def audit_pptx_structure(
                 if top_txts:
                     content_title_tops.append(round(min(top_txts), 3))
 
-        # Top-level shapes: slide-coordinate bounds & overlap geometry
-        top_ids = {id(s) for s in slide.shapes}
         for sh_obj in slide.shapes:
             l, t, w, h = float(sh_obj.left), float(sh_obj.top), float(sh_obj.width), float(sh_obj.height)
             tol = 0.08 * EMU_PER_INCH
             if l < -tol or t < -tol or (l + w) > sw + tol or (t + h) > sh + tol:
                 out_of_bounds.append(f"Slide {si}: {sh_obj.name}")
-            if sh_obj.has_text_frame and sh_obj.text_frame.text.strip():
-                if w < 0.25 * EMU_PER_INCH or h < 0.18 * EMU_PER_INCH:
-                    out_of_bounds.append(f"Slide {si}: {sh_obj.name} (collapsed zero-xfrm {w/EMU_PER_INCH:.2f}x{h/EMU_PER_INCH:.2f}in)")
-                if w < sw * 0.96 and h < sh * 0.90:
-                    content_boxes.append((f"text:{sh_obj.name}", l, t, w, h))
-            elif sh_obj.shape_type == 13 or (sh_obj.shape_type == 14 and hasattr(sh_obj, "image")):
-                try:
-                    if sh_obj.shape_type == 14:
-                        _ = sh_obj.image.blob
-                    content_boxes.append((f"img:{sh_obj.name}", l, t, w, h))
-                except Exception:
-                    pass
-            elif sh_obj.has_table:
-                content_boxes.append((f"table:{sh_obj.name}", l, t, w, h))
-            elif getattr(sh_obj, "shape_type", None) == 6 and w < sw * 0.96 and h < sh * 0.90:
-                content_boxes.append((f"group:{sh_obj.name}", l, t, w, h))
-
-        # Recursive walk (including GroupShape children): text, fonts, WCAG contrast, image AR, tables
-        for sh_obj in iter_all_shapes(slide.shapes):
-            w, h = float(sh_obj.width), float(sh_obj.height)
 
             if sh_obj.has_text_frame:
                 txt = sh_obj.text_frame.text.strip()
                 if txt:
+                    if w < 0.25 * EMU_PER_INCH or h < 0.18 * EMU_PER_INCH:
+                        collapsed_shapes.append(f"Slide {si}: {sh_obj.name} ({w/EMU_PER_INCH:.2f}x{h/EMU_PER_INCH:.2f}in)")
                     total_text_shapes += 1
                     slide_texts.append(txt)
                     if "click to add" in txt.lower():
                         ghost_placeholders.append(f"Slide {si}: {sh_obj.name}")
+                    if w < sw * 0.96 and h < sh * 0.90:
+                        content_boxes.append((f"text:{sh_obj.name}", l, t, w, h))
 
                     bg_hex = safe_fill_hex(getattr(sh_obj, "fill", None))
-                    is_title_sh = slide.shapes.title is not None and id(sh_obj) in top_ids and sh_obj == slide.shapes.title
+                    is_title_sh = slide.shapes.title is not None and sh_obj == slide.shapes.title
                     for p in sh_obj.text_frame.paragraphs:
                         for r in p.runs:
                             if not r.text.strip():
@@ -338,20 +307,13 @@ def audit_pptx_structure(
                                 elif cr < thresh:
                                     contrast_warnings.append(f"Slide {si} {sh_obj.name} ({fg_hex} on {bg_hex}, CR={cr} < {thresh})")
 
-            if sh_obj.shape_type in (13, 14):  # PICTURE or PicturePlaceholder
+            if sh_obj.shape_type == 13:  # PICTURE
+                content_boxes.append((f"img:{sh_obj.name}", l, t, w, h))
                 try:
                     from PIL import Image  # type: ignore
 
-                    blob = sh_obj.image.blob
-                    with Image.open(io.BytesIO(blob)) as im:
-                        iw, ih = im.size
-                    cl = float(getattr(sh_obj, "crop_left", 0.0) or 0.0)
-                    cr_c = float(getattr(sh_obj, "crop_right", 0.0) or 0.0)
-                    ct = float(getattr(sh_obj, "crop_top", 0.0) or 0.0)
-                    cb = float(getattr(sh_obj, "crop_bottom", 0.0) or 0.0)
-                    vis_w = max(1e-3, iw * max(0.05, 1.0 - cl - cr_c))
-                    vis_h = max(1e-3, ih * max(0.05, 1.0 - ct - cb))
-                    nat_ar = vis_w / vis_h
+                    with Image.open(io.BytesIO(sh_obj.image.blob)) as im:
+                        nat_ar = im.size[0] / max(1, im.size[1])
                     ren_ar = w / max(1.0, h)
                     err_pct = abs(ren_ar - nat_ar) / max(0.01, nat_ar)
                     if err_pct > 0.08:
@@ -360,6 +322,7 @@ def audit_pptx_structure(
                     pass
 
             if sh_obj.has_table:
+                content_boxes.append((f"table:{sh_obj.name}", l, t, w, h))
                 total_text_shapes += 1
                 tbl = sh_obj.table
                 for ri, row in enumerate(tbl.rows):
@@ -427,8 +390,12 @@ def audit_pptx_structure(
         "detail": "All explicit run font sizes >= 9.5pt." if not tiny_fonts else f"Tiny fonts detected: {tiny_fonts[:8]}",
     }
     checks["shape_bounds_overflow"] = {
-        "status": "PASS" if not out_of_bounds else "FAIL",
-        "detail": "All shapes within slide canvas bounds." if not out_of_bounds else f"Out-of-bounds shapes: {out_of_bounds[:8]}",
+        "status": "PASS" if (not out_of_bounds and not collapsed_shapes) else "FAIL",
+        "detail": (
+            "All shapes within slide canvas bounds with non-collapsed geometry."
+            if (not out_of_bounds and not collapsed_shapes)
+            else f"Out-of-bounds: {out_of_bounds[:6]}; Collapsed shapes: {collapsed_shapes[:6]}"
+        ),
     }
     checks["shape_overlap_check"] = {
         "status": "PASS" if not overlaps else "WARN",
@@ -516,20 +483,8 @@ def audit_rendered_pdf_pngs(
 
                 p_prs = Presentation(str(pptx_path))
                 for i, sl in enumerate(p_prs.slides):
-                    all_sl_shapes = list(iter_all_shapes(sl.shapes))
-                    has_pptx_text = any((s.has_text_frame and s.text_frame.text.strip()) or s.has_table for s in all_sl_shapes)
-                    def _has_img(s_o: Any) -> bool:
-                        if s_o.shape_type == 13:
-                            return True
-                        if s_o.shape_type == 14:
-                            try:
-                                _ = s_o.image.blob
-                                return True
-                            except Exception:
-                                return False
-                        return False
-
-                    pptx_imgs = sum(1 for s in all_sl_shapes if _has_img(s))
+                    has_pptx_text = any((s.has_text_frame and s.text_frame.text.strip()) or s.has_table for s in sl.shapes)
+                    pptx_imgs = sum(1 for s in sl.shapes if s.shape_type == 13)
                     pdf_txt_len = len((doc[i].get_text("text") or "").strip())
                     pdf_img_cnt = len(doc[i].get_images(full=True))
                     if has_pptx_text and pdf_txt_len == 0:

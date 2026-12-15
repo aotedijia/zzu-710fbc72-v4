@@ -26,9 +26,9 @@ A self-contained, zero-binary, Harbor-compatible Agent Skill for adapting existi
 | `scripts/inspect_pptx_template.py` | Extracts Slide Master, Layouts, placeholders, `a:clrScheme`, `a:fontScheme`, `footer_top_in` | `python-pptx >= 0.6.23` | Step 2 (all modes) |
 | `scripts/migrate_deck_to_template.py` | Lossless Mode A Deck → Template migrator (`4:3 <-> 16:9`, images, tables, notes, report) | `python-pptx`, `Pillow` | Step 3A (Mode A) |
 | `scripts/extract_paper_assets.py` | Extracts PDF/MD/TXT/CSV/JSON text, headings, captions, native tables, images & cropped panels | `PyMuPDF` (`pymupdf`/`fitz`) for PDF | Step 3B (Mode B) |
-| `scripts/validate_deck_spec.py` | Schema, density, figure-path, EN/ZH caption-ID, numeric fidelity, overclaim & notes-duplication validator | Stdlib only | Step 3B (Mode B) |
-| `scripts/build_deck.py` | Builds editable `.pptx` natively onto `--template` (reusing native placeholders, metric-compatible font mapping, 10-row highlight-preserving tables) + `slide_evidence_map.json` | `python-pptx`, `Pillow` | Step 3B (Mode B) |
-| `scripts/edit_pptx.py` | Targeted in-place `.pptx` editor (`update_title`, `update_bullets`, `replace_text`, `update_notes`, `replace_image`, `add_image`, `update_table_cell`, `add_citation_strip`, `insert_slide`, `delete_slide`, `reorder_slides`) | `python-pptx`, `Pillow` | Step 3C (Mode C / polish) |
+| `scripts/validate_deck_spec.py` | Schema, density, figure-path, caption-ID & notes-duplication validator | Stdlib only | Step 3B (Mode B) |
+| `scripts/build_deck.py` | Builds editable `.pptx` natively onto `--template` (or clean 16:9 fallback) + `slide_evidence_map.json` | `python-pptx`, `Pillow` | Step 3B (Mode B) |
+| `scripts/edit_pptx.py` | Targeted in-place `.pptx` editor (`update_title`, `update_bullets`, `replace_text`, `update_notes`, `replace_image`, `update_table_cell`, `add_citation_strip`, `delete_slide`, `reorder_slides`) | `python-pptx`, `Pillow` | Step 3C (Mode C / polish) |
 | `scripts/render_and_audit_pptx.py` | LibreOffice PDF + per-slide PNG renderer + 14-point template/layout/WCAG/consistency auditor | `python-pptx`, `Pillow`, `numpy`; optional `soffice`, `PyMuPDF`/`pdftoppm` | Step 4 (all modes) |
 | `scripts/build_result_json.py` | Disk SHA256 artifact verifier & contract-safe `result.json` builder | Stdlib only | Step 5 (all modes) |
 | `references/adaptation_presets.json` | Typography ladders (`16:9` & `4:3`), font pairings, WCAG & consistency thresholds | JSON | Referenced by scripts & agent |

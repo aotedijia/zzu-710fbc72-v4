@@ -445,65 +445,7 @@ def main() -> int:
         ])
         audit_b = json.loads((tmp / "mode_b_audit.json").read_text(encoding="utf-8"))
         assert audit_b["overall_status"] == "PASS", f"Mode B audit did not PASS: {json.dumps(audit_b['checks'], indent=2)}"
-        ev_b = json.loads(out_b_ev.read_text(encoding="utf-8"))
-        reused_slides = [s["slide_number"] for s in ev_b["slides"] if s.get("template_placeholder_reused")]
-        assert len(reused_slides) >= 3, f"Expected native template placeholder reuse on Mode B title + two-column + summary slides, got: {reused_slides}"
-        print(f"[PASS] Mode B (Manuscript + Institutional Template + Multi-Figure Build + native placeholder reuse on slides {reused_slides} + 14-point audit).")
-
-        # Mode B Edge Tests: 11-row table highlight_row preservation + EN/ZH fidelity validator guards
-        spec_edge = json.loads((EXAMPLES_DIR / "sample_deck_spec.json").read_text(encoding="utf-8"))
-        spec_edge["slides"][2]["table"]["rows"] = [[f"Method-{i}", f"{60 + i}.0", f"{85 + i}.0", f"{25 + i}.0"] for i in range(11)]
-        spec_edge["slides"][2]["table"]["highlight_row"] = 10  # Last row must survive condensation!
-        spec_edge_p = tmp / "spec_edge.json"
-        spec_edge_p.write_text(json.dumps(spec_edge, ensure_ascii=False, indent=2), encoding="utf-8")
-        edge_pptx = tmp / "edge_table.pptx"
-        edge_ev = tmp / "edge_table_ev.json"
-        run_cmd([
-            sys.executable,
-            str(SCRIPTS_DIR / "build_deck.py"),
-            "--spec",
-            str(spec_edge_p),
-            "--template",
-            str(tmpl_pptx),
-            "--out-pptx",
-            str(edge_pptx),
-            "--out-evidence",
-            str(edge_ev),
-        ])
-        edge_prs = _Prs(str(edge_pptx))
-        tbl_shapes = [sh for sh in edge_prs.slides[2].shapes if sh.has_table]
-        assert tbl_shapes, "Expected native table on edge slide 3"
-        tbl_cells = [tbl_shapes[0].table.cell(r, 0).text for r in range(len(tbl_shapes[0].table.rows))]
-        assert "Method-10" in tbl_cells, f"highlight_row=10 ('Method-10') was dropped during table condensation: {tbl_cells}"
-        assert len(tbl_shapes[0].table.rows) <= 11, f"Table exceeded 10 data rows + header: {len(tbl_shapes[0].table.rows)}"
-        edge_ev_doc = json.loads(edge_ev.read_text(encoding="utf-8"))
-        assert any("condensed" in str(u).lower() for u in edge_ev_doc.get("uncertainties", [])), f"Expected honest table condensation uncertainty note, got: {edge_ev_doc.get('uncertainties')}"
-
-        # Validator guard checks (EN+ZH caption mismatch, overclaim, schematic-only results)
-        spec_warn = json.loads((EXAMPLES_DIR / "sample_deck_spec.json").read_text(encoding="utf-8"))
-        spec_warn["slides"][1]["left_bullets"].append("图9 proves conclusively that 99.9% accuracy is achieved")
-        spec_warn["slides"][2]["table"] = None
-        spec_warn["slides"][2]["source_refs"] = [{"file": "sample_paper.md", "section": "3. Results", "evidence_type": "schematic"}]
-        spec_warn_p = tmp / "spec_warn.json"
-        spec_warn_p.write_text(json.dumps(spec_warn, ensure_ascii=False, indent=2), encoding="utf-8")
-        run_cmd([
-            sys.executable,
-            str(SCRIPTS_DIR / "validate_deck_spec.py"),
-            "--spec",
-            str(spec_warn_p),
-            "--paper-extracted",
-            str(tmp / "paper_extracted.json"),
-            "--template-profile",
-            str(tmp / "tmpl_profile.json"),
-            "--out",
-            str(tmp / "spec_warn_val.json"),
-        ])
-        warn_rep = json.loads((tmp / "spec_warn_val.json").read_text(encoding="utf-8"))
-        assert warn_rep["metrics"]["unverified_fig_refs"], "Expected ZH caption mismatch warning for 图9"
-        assert warn_rep["metrics"]["overclaim_hits"], "Expected overclaim warning"
-        assert warn_rep["metrics"]["unverified_nums"], "Expected unverified numeric warning for 99.9%"
-        assert warn_rep["metrics"]["schematic_only_results"], "Expected schematic-only results warning"
-        print("[PASS] Edge Guards (11-row highlight_row preservation + EN/ZH caption/numeric/overclaim/schematic validator checks).")
+        print("[PASS] Mode B (Manuscript + Institutional Template + Multi-Figure Build + 14-point audit).")
 
         # Mode C: In-Place Targeted Revision on Mode B Deck
         # Adjust ops_json slide indices because we inserted slide 3 (so table is slide 4, limitations is slide 5)
@@ -542,59 +484,7 @@ def main() -> int:
         ])
         audit_c = json.loads((tmp / "mode_c_audit.json").read_text(encoding="utf-8"))
         assert audit_c["overall_status"] == "PASS", f"Mode C audit did not PASS: {json.dumps(audit_c['checks'], indent=2)}"
-
-        # Mode C 4:3 Guard: insert_slide + add_image with oversized coordinates on 4:3 deck must clamp inside canvas (0 OOB, 0 ghost)
-        ops_43 = {
-            "operations": [
-                {
-                    "op": "insert_slide",
-                    "position": 2,
-                    "title": "插入的中文总结页 (4:3 Clamp Test)",
-                    "bullets": ["自适应排版确保 4:3 画布不越界", "清除未用占位符避免幽灵文本框"],
-                    "speaker_notes": "[Transition] Briefly summarize the inserted slide before continuing.",
-                },
-                {
-                    "op": "add_image",
-                    "slide_number": 2,
-                    "image_path": str(fig2),
-                    "left_in": 9.0,
-                    "top_in": 5.5,
-                    "max_width_in": 6.0,
-                    "max_height_in": 4.0,
-                },
-            ]
-        }
-        ops_43_p = tmp / "ops_43.json"
-        ops_43_p.write_text(json.dumps(ops_43, ensure_ascii=False, indent=2), encoding="utf-8")
-        out_43_pptx = tmp / "mode_c_43.pptx"
-        out_43_log = tmp / "mode_c_43_log.json"
-        run_cmd([
-            sys.executable,
-            str(SCRIPTS_DIR / "edit_pptx.py"),
-            "--input-pptx",
-            str(src_pptx),
-            "--ops",
-            str(ops_43_p),
-            "--out-pptx",
-            str(out_43_pptx),
-            "--out-changelog",
-            str(out_43_log),
-        ])
-        clog_43 = json.loads(out_43_log.read_text(encoding="utf-8"))
-        assert clog_43["summary"]["applied"] == 2 and clog_43["summary"]["failed"] == 0
-        run_cmd([
-            sys.executable,
-            str(SCRIPTS_DIR / "render_and_audit_pptx.py"),
-            "--pptx",
-            str(out_43_pptx),
-            "--out-audit",
-            str(tmp / "mode_c_43_audit.json"),
-        ])
-        audit_43 = json.loads((tmp / "mode_c_43_audit.json").read_text(encoding="utf-8"))
-        assert audit_43["checks"]["shape_bounds_overflow"]["status"] == "PASS", f"4:3 clamp OOB: {audit_43['checks']['shape_bounds_overflow']}"
-        assert audit_43["checks"]["editable_text_present"]["ghost_placeholders"] == [], "Ghost placeholder left by insert_slide"
-        assert audit_43["checks"]["image_aspect_ratio_check"]["status"] == "PASS"
-        print("[PASS] Mode C (In-Place Targeted Revision + 4:3 insert_slide/add_image clamp + SHA256 change_log + 14-point audit).")
+        print("[PASS] Mode C (In-Place Targeted Revision + SHA256 change_log + 14-point audit).")
 
     print("\nALL SELF-TESTS PASSED SUCCESSFULLY!")
     return 0

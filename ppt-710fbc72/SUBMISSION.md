@@ -14,7 +14,7 @@
 本作品交付一个独立可运行的 Agent Skill（入口 [SKILL.md](SKILL.md)，脚本位于 `scripts/`，规范与预设位于 `references/`），覆盖**存量文稿跨模板迁移**、**论文+模板从零构建**与**整册批量一致性审计**三大核心链路：
 1. **深度模板画像**（`inspect_pptx_template.py`）：直接解析目标 `.pptx` 的 Slide Master、全部 Slide Layouts、占位符类型与坐标、`a:clrScheme` 12 项主题色、`a:fontScheme` 主题字体与页脚安全区，输出 `template_profile.json`。
 2. **整册无损跨模板迁移引擎**（`migrate_deck_to_template.py`）：完整抽取源文稿全部页面（标题、要点、嵌入图片原始二进制、原生表格与演讲备注），在目标模板真实母版与版式上逐页重建整册（兼容 4:3 ↔ 16:9 画布切换），自动等比缩放图片、避让目标模板页脚、继承主题色与字体，并输出逐页 `migration_deviation_report.json` 与 `slide_evidence_map.json`。
-3. **论文+模板保真构建与保源编修**（`extract_paper_assets.py`、`validate_deck_spec.py`、`build_deck.py`、`edit_pptx.py`）：支持 PDF 文本/图注/结构化表格抽取与 200 DPI 裁图、单图与多图并列排版、原生 `BODY`/`Two Content` 占位符真实复用（按宽高与中英文有效宽度防溢出、Linux 等宽字体映射、10 行高亮保留表格）、中英文图注/数值/过度断言前置校验、三段式非复读备注及原地编辑（含 `insert_slide`/`add_image` 与 `change_log.json`）。
+3. **论文+模板保真构建与保源编修**（`extract_paper_assets.py`、`validate_deck_spec.py`、`build_deck.py`、`edit_pptx.py`）：支持 PDF 文本/图注/结构化表格抽取与 200 DPI 裁图、单图与多图并列排版、原生 `Two Content` 占位符复用、三段式非复读备注及原地编辑（`change_log.json`）。
 4. **LibreOffice 渲染与 14 项模板合规/批量一致性审计**（`render_and_audit_pptx.py`、`build_result_json.py`）：导出真实 PDF 与逐页 PNG，除越界、重叠、图片畸变（≤8%）、备注去重与证据覆盖外，专门校验**母版真实继承 (`template_master_inheritance`)**、**跨页批量一致性 (`batch_consistency_check`)** 与 **WCAG 明度对比度 (`wcag_color_contrast`)**，汇总生成契约校验的 `result.json`。
 
 - **适用条件**：已有 `.pptx` 跨模板/跨比例（4:3 ↔ 16:9）无损迁移、论文材料套用指定 `.pptx` 机构/会议模板、以及整册批量排版一致性修复与导出核验。

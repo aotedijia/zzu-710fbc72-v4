@@ -53,8 +53,8 @@ python <SKILL_DIR>/scripts/inspect_pptx_template.py \
   --out <WORK_DIR>/source_deck_profile.json
 ```
 
-### Step 3A — Mode A: Lossless Deck-to-Template Migration (`4:3 <-> 16:9`, 100% Slide & Chart Preservation)
-Migrate **every** slide from `<SOURCE_DECK_PPTX>` onto `<TARGET_TEMPLATE_PPTX>` natively: inherits Slide Master, Layouts (`Title Slide`, `Section Header`, `Two Content`, `Title Only`, `Title and Content`), `a:clrScheme`, `a:fontScheme` + strict OOXML `<a:ea>` CJK binding, and background-aware WCAG contrast; strips old source footers; preserves all embedded pictures (`PICTURE` and `PicturePlaceholder`) with exact aspect ratio, reconstructs native PPTX charts at 240 DPI in the target template's theme palette, preserves native editable tables and speaker notes without double-bullets:
+### Step 3A — Mode A: Lossless Deck-to-Template Migration (`4:3 <-> 16:9`, 100% Slide Preservation)
+Migrate **every** slide from `<SOURCE_DECK_PPTX>` onto `<TARGET_TEMPLATE_PPTX>` natively (inheriting its Slide Master, Layouts, `a:clrScheme`, `a:fontScheme`, and footer safe regions; preserving all embedded images with aspect-ratio lock, all native editable tables with WCAG-contrasting header text, all bullets, and all speaker notes):
 
 ```bash
 python <SKILL_DIR>/scripts/migrate_deck_to_template.py \
@@ -90,7 +90,7 @@ python <SKILL_DIR>/scripts/validate_deck_spec.py \
   --out <WORK_DIR>/spec_validation.json
 ```
 
-4. Build the editable PPTX directly on top of `<TARGET_TEMPLATE_PPTX>` (reusing native template `Title`, `BODY`, and `Two Content` placeholders with width+height-aware bullet fitting, metric-compatible Linux font mapping, and up to 10-row highlight-preserving native tables):
+4. Build the editable PPTX directly on top of `<TARGET_TEMPLATE_PPTX>`:
 
 ```bash
 python <SKILL_DIR>/scripts/build_deck.py \
@@ -101,7 +101,7 @@ python <SKILL_DIR>/scripts/build_deck.py \
 ```
 
 ### Step 3C — Mode C: Targeted In-Place Revision (Optional Post-Migration Polish or Standalone Edit)
-Author `<WORK_DIR>/edit_ops.json` using supported actions (`update_title`, `update_bullets`, `replace_text`, `update_notes`, `replace_image`, `add_image`, `update_table_cell`, `add_citation_strip`, `insert_slide`, `delete_slide`, `reorder_slides`) and apply with full SHA256 changelog provenance:
+Author `<WORK_DIR>/edit_ops.json` using supported actions (`update_title`, `update_bullets`, `replace_text`, `update_notes`, `replace_image`, `update_table_cell`, `add_citation_strip`, `delete_slide`, `reorder_slides`) and apply with full SHA256 changelog provenance:
 
 ```bash
 python <SKILL_DIR>/scripts/edit_pptx.py \
@@ -124,7 +124,7 @@ python <SKILL_DIR>/scripts/render_and_audit_pptx.py \
   --out-audit <WORK_DIR>/pptx_audit.json
 ```
 
-Inspect `<WORK_DIR>/pptx_audit.json` (and review rendered per-slide PNGs under `<WORK_DIR>/slides_png/` when LibreOffice and vision are available) for crowding, clipping, contrast, or figure legibility. Fix any `FAIL` (`shape_bounds_overflow`, `image_aspect_ratio_check`, `template_master_inheritance`, `wcag_color_contrast`) or concrete defect via `deck_spec.json` or `edit_pptx.py`, then re-run Step 4 before packaging.
+Inspect `<WORK_DIR>/pptx_audit.json` (and the rendered slide PNGs when LibreOffice is available). Fix any `FAIL` (`shape_bounds_overflow`, `image_aspect_ratio_check`, `template_master_inheritance`, `wcag_color_contrast`) and re-run Step 4 before packaging.
 
 ### Step 5 — Assemble Contract-Safe `result.json`
 Verify every declared editable `.pptx` and export artifact on disk (byte size + SHA256) and write `result.json` compliant with [references/output_contract_guide.md](references/output_contract_guide.md):

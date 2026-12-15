@@ -33,13 +33,6 @@ def emu_in(val: Any) -> float:
     return round(float(val or 0) / EMU_PER_INCH, 3)
 
 
-def _iter_all_shapes(shapes: Any):
-    for sh in shapes:
-        yield sh
-        if getattr(sh, "shape_type", None) == 6 and hasattr(sh, "shapes"):
-            yield from _iter_all_shapes(sh.shapes)
-
-
 def extract_theme_spec(prs: Any) -> Tuple[Dict[str, str], Dict[str, str]]:
     """Extract a:clrScheme colors and a:fontScheme major/minor fonts from primary Slide Master."""
     colors: Dict[str, str] = {}
@@ -137,8 +130,7 @@ def inspect_pptx(pptx_path: Path) -> Dict[str, Any]:
         body_texts: List[str] = []
         img_cnt = 0
         tbl_cnt = 0
-        chart_cnt = 0
-        for sh in _iter_all_shapes(slide.shapes):
+        for sh in slide.shapes:
             if sh.has_text_frame:
                 txt = sh.text_frame.text.strip()
                 if txt:
@@ -152,16 +144,8 @@ def inspect_pptx(pptx_path: Path) -> Dict[str, Any]:
                             fonts_seen.add(run.font.name)
             if sh.shape_type == 13:
                 img_cnt += 1
-            elif sh.shape_type == 14:
-                try:
-                    _ = sh.image.blob
-                    img_cnt += 1
-                except Exception:
-                    pass
             if sh.has_table:
                 tbl_cnt += 1
-            if getattr(sh, "has_chart", False):
-                chart_cnt += 1
         notes_txt = ""
         if slide.has_notes_slide and slide.notes_slide.notes_text_frame:
             notes_txt = slide.notes_slide.notes_text_frame.text.strip()
@@ -172,7 +156,6 @@ def inspect_pptx(pptx_path: Path) -> Dict[str, Any]:
             "text_snippets": body_texts[:5],
             "image_count": img_cnt,
             "table_count": tbl_cnt,
-            "chart_count": chart_cnt,
             "notes_preview": notes_txt[:200],
             "shape_count": len(slide.shapes),
         })

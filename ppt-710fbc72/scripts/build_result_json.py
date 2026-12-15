@@ -19,20 +19,11 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
-PROTECTED_CORE_KEYS = {
-    "schema_version", "case_id", "status", "generated_at_utc",
-    "editable_source", "exports", "provenance_and_changes", "audit_summary",
-}
-
-
 def verify_artifact(path_str: str) -> Dict[str, Any]:
     p = Path(path_str)
-    if not p.exists() or not p.is_file():
+    if not p.exists():
         return {"path": str(p), "exists": False, "bytes": 0, "sha256": None}
-    sz = p.stat().st_size
-    if sz == 0:
-        return {"path": str(p), "exists": False, "empty_file": True, "bytes": 0, "sha256": None}
-    return {"path": str(p), "exists": True, "bytes": sz, "sha256": sha256_file(p)}
+    return {"path": str(p), "exists": True, "bytes": p.stat().st_size, "sha256": sha256_file(p)}
 
 
 def main() -> int:
@@ -46,7 +37,6 @@ def main() -> int:
     parser.add_argument("--migration-report-json", default="")
     parser.add_argument("--changelog-json", default="")
     parser.add_argument("--audit-json", default="")
-    parser.add_argument("--extra-fields-json", default="")
     parser.add_argument("--uncertainty", action="append", default=[])
     parser.add_argument("--out", required=True)
     args = parser.parse_args()
@@ -70,14 +60,8 @@ def main() -> int:
     uncertainties: List[Any] = list(args.uncertainty)
     if ev_map and ev_map.get("uncertainties"):
         uncertainties.extend(ev_map["uncertainties"])
-    if ev_map and ev_map.get("font_fallback_note"):
-        fnote = ev_map["font_fallback_note"]
-        if not any(fnote in str(u) for u in uncertainties):
-            uncertainties.append({"severity": "info", "reason": fnote})
     if mig_rep and mig_rep.get("font_substitution_note"):
-        mnote = mig_rep["font_substitution_note"]
-        if not any(mnote in str(u) for u in uncertainties):
-            uncertainties.append({"severity": "info", "reason": mnote})
+        uncertainties.append({"severity": "info", "reason": mig_rep["font_substitution_note"]})
     if missing_files:
         uncertainties.append({"severity": "warning", "reason": f"Missing declared output artifacts: {missing_files}"})
 
@@ -100,7 +84,6 @@ def main() -> int:
                 "aspect_ratio_change": [mig_rep.get("source_size_in"), mig_rep.get("target_size_in")],
                 "aspect_ratio_changed": mig_rep.get("aspect_ratio_changed"),
                 "images_preserved_total": mig_rep.get("images_preserved_total"),
-                "charts_rebuilt_total": mig_rep.get("charts_rebuilt_total"),
                 "tables_preserved_total": mig_rep.get("tables_preserved_total"),
                 "notes_preserved_total": mig_rep.get("notes_preserved_total"),
                 "resolved_font": mig_rep.get("resolved_font"),
@@ -115,14 +98,6 @@ def main() -> int:
         },
         "uncertainties": uncertainties,
     }
-
-    if args.extra_fields_json:
-        raw_ef = args.extra_fields_json.strip()
-        ef_obj = json.loads(raw_ef) if raw_ef.startswith("{") else (json.loads(Path(raw_ef).read_text(encoding="utf-8-sig")) if Path(raw_ef).exists() else None)
-        if isinstance(ef_obj, dict):
-            for k, v in ef_obj.items():
-                if k not in PROTECTED_CORE_KEYS:
-                    result[k] = v
 
     # Check output_contract compliance
     contract = case_data.get("output_contract")

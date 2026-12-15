@@ -23,13 +23,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Set
 
 
-FIG_REF_RE = re.compile(r"(?i)(?:\b((?:Fig(?:ure|\.)?|Table|Tab\.?)\s*[S]?\d+)|((?:图|表)\s*[S]?\d+))")
-NUM_METRIC_RE = re.compile(r"(?<!\w)(\d+(?:\.\d+)?)\s*(%|dB|ms|s\b|Hz|kHz|MHz|GHz|mW|W\b|V\b|mV|K\b|°C|C\b|nm|μm|um|mm|cm|mg|kg|mol|mM|μM|uM|fps|GB|MB|TB|x\b|×)", re.IGNORECASE)
-EXEMPT_NUM_CTX_RE = re.compile(r"(?i)(?:Section|Sec\.|Eq\.|Equation|Fig(?:ure|\.)?|Table|Tab\.|Slide|Step|v)\s*\d+(?:\.\d+)?|\b(?:16:9|4:3)\b")
-OVERCLAIM_RE = re.compile(
-    r"(?i)\b(proves?\s+conclusively|definitively\s+proves?|100%\s+(?:accurate|guaranteed|eliminates?)|completely\s+eliminates?|always\s+outperforms?)\b"
-    r"|(?:彻底解决|完全消除|绝对优于|百分之百准确|无可辩驳地证明)"
-)
+FIG_REF_RE = re.compile(r"(?i)\b((?:Fig(?:ure|\.)?|Table|Tab\.?)\s*[S]?\d+)")
 
 
 def tokenize(text: str) -> Set[str]:
@@ -54,33 +48,8 @@ def flatten_notes(notes_field: Any) -> str:
 
 
 def normalize_fig_label(raw: str) -> str:
-    s = raw.strip().lower()
-    s = s.replace("figure", "fig").replace("图", "fig").replace("table", "tab").replace("表", "tab").replace(".", "")
+    s = raw.lower().replace("figure", "fig").replace("table", "tab").replace(".", "")
     return re.sub(r"\s+", "", s)
-
-
-def _extract_paper_text_blob(paper_extracted: Optional[Dict[str, Any]]) -> str:
-    if not paper_extracted:
-        return ""
-    parts: List[str] = []
-    for k in ("full_text", "text", "raw_text", "abstract"):
-        if paper_extracted.get(k):
-            parts.append(str(paper_extracted[k]))
-    for pg in paper_extracted.get("pages") or []:
-        if isinstance(pg, dict) and pg.get("text"):
-            parts.append(str(pg["text"]))
-        elif isinstance(pg, str):
-            parts.append(pg)
-    for sec in paper_extracted.get("sections") or []:
-        if isinstance(sec, dict):
-            parts.append(str(sec.get("heading", "")) + " " + str(sec.get("text", "")))
-    for cap in paper_extracted.get("captions") or []:
-        if isinstance(cap, dict):
-            parts.append(str(cap.get("label", "")) + " " + str(cap.get("text", "")))
-    for tbl in paper_extracted.get("tables") or []:
-        if isinstance(tbl, dict):
-            parts.append(json.dumps(tbl, ensure_ascii=False))
-    return "\n".join(parts)
 
 
 def validate_deck(
@@ -96,11 +65,8 @@ def validate_deck(
         errors.append("deck_spec must contain at least one slide in 'slides'.")
         return {"status": "FAIL", "errors": errors, "warnings": warnings, "metrics": {}}
 
-    # Load presets if available (prefer adaptation_presets.json, fallback to deck_presets.json)
-    ref_dir = Path(__file__).resolve().parent.parent / "references"
-    preset_path = ref_dir / "adaptation_presets.json"
-    if not preset_path.exists():
-        preset_path = ref_dir / "deck_presets.json"
+    # Load presets if available
+    preset_path = Path(__file__).resolve().parent.parent / "references" / "deck_presets.json"
     presets = json.loads(preset_path.read_text(encoding="utf-8")) if preset_path.exists() else {}
     dlim = presets.get("density_limits") or {}
     max_bullets = int(dlim.get("max_bullets_per_slide", 5))
@@ -115,19 +81,11 @@ def validate_deck(
     if max_n and len(slides) > int(max_n):
         warnings.append(f"Slide count ({len(slides)}) exceeds max_slides ({max_n}); condense secondary slides.")
 
-    # Known Figure/Table labels & text blob from extracted paper
+    # Known Figure/Table labels from extracted paper
     known_figs: Set[str] = set()
-    paper_blob = _extract_paper_text_blob(paper_extracted)
-    paper_nums: Set[str] = set(re.findall(r"\d+(?:\.\d+)?", paper_blob)) if paper_blob else set()
     if paper_extracted:
         for cap in paper_extracted.get("captions") or []:
-            lbl = str(cap.get("label", ""))
-            if lbl:
-                known_figs.add(normalize_fig_label(lbl))
-        for m in FIG_REF_RE.finditer(paper_blob):
-            g = m.group(1) or m.group(2)
-            if g:
-                known_figs.add(normalize_fig_label(g))
+            known_figs.add(normalize_fig_label(str(cap.get("label", ""))))
 
     max_layout_idx = (template_profile.get("layout_count", 0) - 1) if template_profile else None
 
@@ -137,9 +95,6 @@ def validate_deck(
     high_overlap_slides: List[int] = []
     dense_slides: List[int] = []
     unverified_fig_refs: List[str] = []
-    unverified_nums: List[str] = []
-    overclaim_hits: List[str] = []
-    schematic_only_results: List[int] = []
 
     for idx, sl in enumerate(slides, start=1):
         snum = sl.get("slide_number", idx)
@@ -205,38 +160,9 @@ def validate_deck(
             cap_blob = " ".join(str(fi_obj.get("caption", "")) for fi_obj in figs_list)
             text_to_scan = slide_body + " " + cap_blob + " " + " ".join(str(r.get("figure_or_table", "")) for r in refs if isinstance(r, dict))
             for m in FIG_REF_RE.finditer(text_to_scan):
-                raw_lbl = m.group(1) or m.group(2) or ""
-                if not raw_lbl:
-                    continue
-                norm = normalize_fig_label(raw_lbl)
+                norm = normalize_fig_label(m.group(1))
                 if norm not in known_figs:
-                    unverified_fig_refs.append(f"Slide {snum}: '{raw_lbl}'")
-
-        # Non-blocking numeric fidelity check against extracted paper text
-        if paper_nums and sec != "title":
-            tbl_blob = ""
-            if isinstance(sl.get("table"), dict):
-                tbl_rows = sl["table"].get("rows") or []
-                tbl_blob = " ".join(str(c) for row in tbl_rows for c in (row or []))
-            num_scan = EXEMPT_NUM_CTX_RE.sub(" ", f"{slide_body} {tbl_blob}")
-            for nm in NUM_METRIC_RE.finditer(num_scan):
-                val = nm.group(1)
-                if val not in paper_nums:
-                    unverified_nums.append(f"Slide {snum}: '{nm.group(0).strip()}'")
-
-        # EN + ZH overclaim guard
-        claim_blob = f"{slide_body} {str(sl.get('claim') or '')}"
-        for om in OVERCLAIM_RE.finditer(claim_blob):
-            phrase = om.group(0).strip()
-            if not paper_blob or phrase.lower() not in paper_blob.lower():
-                overclaim_hits.append(f"Slide {snum}: '{phrase}'")
-
-        # Schematic-only evidence guard on results slides
-        if sec in {"results", "evaluation", "experiments"}:
-            ev_types = {str(r.get("evidence_type", "")).strip().lower() for r in refs if isinstance(r, dict) and r.get("evidence_type")}
-            ev_types |= {str(f.get("evidence_type", "")).strip().lower() for f in figs_list if f.get("evidence_type")}
-            if ev_types and ev_types == {"schematic"} and not sl.get("table"):
-                schematic_only_results.append(snum)
+                    unverified_fig_refs.append(f"Slide {snum}: '{m.group(1)}'")
 
     if dense_slides:
         warnings.append(f"Slides {dense_slides} exceed recommended bullet density (<= {max_bullets} bullets/slide).")
@@ -244,12 +170,6 @@ def validate_deck(
         warnings.append(f"Slides {high_overlap_slides} have speaker notes closely duplicating on-slide text (Jaccard > {max_jaccard}); add transition/emphasis/Q&A notes.")
     if unverified_fig_refs:
         warnings.append(f"Figure/Table citations not found in extracted paper captions: {unverified_fig_refs[:8]}. Verify numbering against actual paper.")
-    if unverified_nums:
-        warnings.append(f"Quantitative values not matched verbatim in extracted paper text (verify or cite derivation): {unverified_nums[:8]}.")
-    if overclaim_hits:
-        warnings.append(f"Potential unsupported overclaim language detected: {overclaim_hits[:6]}; qualify scope honestly.")
-    if schematic_only_results:
-        warnings.append(f"Results slide(s) {schematic_only_results} cite only 'schematic' evidence without quantitative table/figure backing.")
     if len(slides) >= 6 and not (sections_seen & {"limitations", "limitation", "conclusion", "takeaways", "summary"}):
         warnings.append("Deck appears to omit a Limitations/Conclusion slide; include scope boundaries and honest caveats.")
 
@@ -266,9 +186,6 @@ def validate_deck(
             "notes_coverage": round(notes_present / len(slides), 4),
             "high_overlap_notes_slides": high_overlap_slides,
             "unverified_fig_refs": unverified_fig_refs,
-            "unverified_nums": unverified_nums,
-            "overclaim_hits": overclaim_hits,
-            "schematic_only_results": schematic_only_results,
         },
     }
 
