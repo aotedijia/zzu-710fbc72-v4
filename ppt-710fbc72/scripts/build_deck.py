@@ -474,14 +474,19 @@ def build_presentation(spec: Dict[str, Any], template_path: Optional[Path], font
                 slide.shapes.title.text = title_txt
                 for p in slide.shapes.title.text_frame.paragraphs:
                     for r in p.runs:
-                        r.font.name = font_name
+                        bind_run_font(r, font_name)
+                        if is_dark_bg:
+                            r.font.color.rgb = c_dark
                 sub_ph = next((ph for ph in slide.placeholders if "SUBTITLE" in str(ph.placeholder_format.type).upper() or ph.placeholder_format.idx == 1), None)
                 if sub_ph is not None and (subtitle_txt or claim_txt):
                     kept_phs.add(sub_ph.placeholder_format.idx)
                     sub_ph.text = "\n".join(x for x in (subtitle_txt, claim_txt) if x)
                     for p in sub_ph.text_frame.paragraphs:
+                        suppress_paragraph_bullet(p)
                         for r in p.runs:
-                            r.font.name = font_name
+                            bind_run_font(r, font_name)
+                            if is_dark_bg:
+                                r.font.color.rgb = c_muted
                 remove_unused_body_placeholders(slide, kept_phs)
             else:
                 # Clean fallback academic title slide
@@ -533,12 +538,19 @@ def build_presentation(spec: Dict[str, Any], template_path: Optional[Path], font
                 kept_phs.add(slide.shapes.title.placeholder_format.idx)
                 slide.shapes.title.text_frame.word_wrap = True
                 slide.shapes.title.text = title_txt
-                long_thresh = 48 if is_narrow else 58
+                long_thresh = 44 if is_narrow else 54
+                eff_tlen = effective_char_len(title_txt)
                 for p in slide.shapes.title.text_frame.paragraphs:
+                    p.alignment = PP_ALIGN.LEFT
                     for r in p.runs:
-                        r.font.name = font_name
-                        if len(title_txt) > long_thresh:
-                            r.font.size = Pt(20 if is_narrow else 22)
+                        bind_run_font(r, font_name)
+                        if eff_tlen > long_thresh:
+                            r.font.size = Pt(19 if is_narrow else 21)
+                        elif has_cjk(title_txt) or eff_tlen > 30:
+                            r.font.size = Pt(22 if is_narrow else 24)
+                        r.font.bold = True
+                        if is_dark_bg:
+                            r.font.color.rgb = c_dark
                 t_bottom = (slide.shapes.title.top + slide.shapes.title.height) / 914400.0
                 content_top = max(1.25, min(1.85, t_bottom + 0.16))
             else:
@@ -665,7 +677,17 @@ def build_presentation(spec: Dict[str, Any], template_path: Optional[Path], font
                 tbl_h = min(avail_h * (0.62 if bullets else 0.88), 0.42 * n_r + 0.25)
                 tbl_shape = slide.shapes.add_table(n_r, n_c, Inches(0.55), Inches(content_top), Inches(avail_w), Inches(tbl_h))
                 tbl = tbl_shape.table
+                col_weights = []
+                for ci in range(n_c):
+                    mw = max([effective_char_len(headers_t[ci])] + [effective_char_len(rd[ci]) for rd in rows_t if ci < len(rd)])
+                    col_weights.append(max(4.0, min(32.0, mw)))
+                w_sum = sum(col_weights) or 1.0
+                for ci, cw in enumerate(col_weights):
+                    tbl.columns[ci].width = Inches(avail_w * (cw / w_sum))
                 hl_idx = tbl_spec.get("highlight_row")
+                c_tbl_ink = hex_to_rgb("#0F172A")
+                hdr_pt = round((11.5 if n_c >= 6 else 12.5) * body_scale, 1)
+                cell_pt = round((10.5 if (n_r >= 7 or n_c >= 6) else 12.0) * body_scale, 1)
 
                 for ci, htxt in enumerate(headers_t):
                     cell = tbl.cell(0, ci)
@@ -675,8 +697,8 @@ def build_presentation(spec: Dict[str, Any], template_path: Optional[Path], font
                     for p in cell.text_frame.paragraphs:
                         p.alignment = PP_ALIGN.CENTER
                         for r in p.runs:
-                            r.font.name = font_name
-                            r.font.size = Pt(round(12.5 * body_scale, 1))
+                            bind_run_font(r, font_name)
+                            r.font.size = Pt(hdr_pt)
                             r.font.bold = True
                             r.font.color.rgb = c_on_primary
 
@@ -691,10 +713,10 @@ def build_presentation(spec: Dict[str, Any], template_path: Optional[Path], font
                         for p in cell.text_frame.paragraphs:
                             p.alignment = PP_ALIGN.LEFT if ci == 0 else PP_ALIGN.CENTER
                             for r in p.runs:
-                                r.font.name = font_name
-                                r.font.size = Pt(12.0)
+                                bind_run_font(r, font_name)
+                                r.font.size = Pt(cell_pt)
                                 r.font.bold = is_hl
-                                r.font.color.rgb = c_dark
+                                r.font.color.rgb = c_tbl_ink
 
                 if bullets:
                     b_top = content_top + tbl_h + 0.22
